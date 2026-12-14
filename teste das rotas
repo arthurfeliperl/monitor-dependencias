@@ -1,0 +1,54 @@
+2. Lista de Rotas para Testar no PostmanNota sobre Autenticação: Como o AuthModule (POST /auth/login) está ativo no seu projeto, se você configurou o AuthGuard globalmente, faça primeiro um POST http://localhost:3000/auth/login e configure o token retornado na aba Authorization $\rightarrow$ Bearer Token no Postman.   A. ScannerController (/scanner) — Testes sem salvar no bancoIdeal para colar um package.json direto no Postman e validar a leitura de versões e consulta ao OSV.   POST http://localhost:3000/scanner/analyze-package-json — Analisa um package.json completo enviado no body.Body (raw $\rightarrow$ JSON) de exemplo com vulnerabilidades reais conhecidas:JSON{
+  "name": "projeto-teste-postman",
+  "dependencies": {
+    "lodash": "4.17.15",
+    "axios": "0.21.1",
+    "express": "4.18.2"
+  },
+  "devDependencies": {
+    "typescript": "5.3.3"
+  }
+}
+POST http://localhost:3000/scanner/analyze-package-json/dependencies — Retorna apenas as dependências do JSON enviado (aceita ?status=vulnerable ou ?updatable=true).
+
+POST http://localhost:3000/scanner/analyze-package-json/vulnerabilities — Retorna apenas as vulnerabilidades encontradas no JSON enviado (aceita ?severity=HIGH)
+
+GET http://localhost:3000/scanner/projects — Lista os projetos do GitLab direto da API externa (sem passar pelo banco).
+
+GET http://localhost:3000/scanner/projects/:projectId — Análise em memória de um projeto do GitLab pelo ID dele no GitLab.
+
+GET http://localhost:3000/scanner/projects/:projectId/dependencies — Dependências em memória do projeto no GitLab.
+
+GET http://localhost:3000/scanner/projects/:projectId/vulnerabilities — Vulnerabilidades em memória do projeto no GitLab.B. RepositoriesController (/repositories) — Persistência no banco e separação de projetosRotas que gravam no banco de dados e separam repositórios saudáveis de vulneráveis.   
+
+GET http://localhost:3000/repositories/gitlab-projects — Lista todos os projetos da empresa acessíveis pelo token do GitLab, mostrando o externalId e se já foram escaneados.
+
+POST http://localhost:3000/repositories/scan — Executa a varredura no GitLab e salva repositório, dependências e falhas no banco.   
+Body (raw $\rightarrow$ JSON):JSON{
+  "projectId": 1234
+}
+(Troque 1234 por um externalId retornado na rota anterior).
+
+GET http://localhost:3000/repositories/vulnerability-status — Separa automaticamente os projetos escaneados em withVulnerabilities (com a lista detalhada de cada falha) e withoutVulnerabilities.
+
+GET http://localhost:3000/repositories — Lista todos os repositórios salvos. Suporta filtros:?hasVulnerabilities=true&includeVulnerabilities=true 
+(somente projetos com falhas + quais são)?hasVulnerabilities=false (somente projetos sem falhas)GET http://localhost:3000/repositories/:id — 
+Detalhes de um repositório pelo id interno do banco (ex.: /repositories/1). 
+
+GET http://localhost:3000/repositories/:id/dependencies — Lista os pacotes do repositório (aceita ?status=safe|vulnerable|unanalyzed e ?updatable=true|false). 
+
+GET http://localhost:3000/repositories/:id/vulnerabilities — Lista paginada das falhas daquele repositório (aceita ?severity=URGENT|HIGH|MEDIUM|LOW|UNCLASSIFIED, 
+?packageName=lodash, ?page=1&limit=20).C. VulnerabilitiesController (/vulnerabilities) — Consulta global e detalhes do erroAlimenta a tabela geral de falhas e a tela de erro específico 
+(RF04).   
+
+GET http://localhost:3000/vulnerabilities — Lista todas as falhas de todos os repositórios visíveis, ordenadas da mais grave (URGENT) para a menos grave (LOW).
+Filtros combináveis: ?severity=HIGH&repositoryId=1&packageName=axios&page=1&limit=20 ou ?severity=UNCLASSIFIED.GET http://localhost:3000/vulnerabilities/:id 
+— Detalhes completos de uma falha pelo id do banco (ex.: /vulnerabilities/1), incluindo versão afetada, versão corrigida e link direto (advisoryUrl) para o OSV. 
+  
+  D. DashboardController (/dashboard) — Indicadores do mural Alimenta os cards superiores e contadores consolidados do frontend (RF02).
+     
+  GET http://localhost:3000/dashboard/summary — Totais consolidados de repositórios (quantos têm falhas vs. limpos), dependências (total e atualizáveis), 
+  vulnerabilidades por severidade e data/hora do último scan.
+  
+  GET http://localhost:3000/dashboard/summary?repositoryId=1 — Mesmos indicadores isolados para um único repositório (id do banco).
+
